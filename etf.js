@@ -1,6 +1,7 @@
 
 var cur_objs = null;
 var sort_by = null;
+var flt = '0';
 
 function pct_fmt(pct) {
   let cls = pct == 0 ? '' : (pct < 0 ? 'dec' : 'inc');
@@ -51,13 +52,8 @@ function parseStockJSON(objs) {
 }
 
 function updateStockInfo() {
-
-  const queryString = window.location.search;
-  const urlParams = new URLSearchParams(queryString);
-  const q = urlParams.get('q');
-
   $.ajax({
-    url: 'load.py?n=etf',
+    url: 'load.py?n=etf&f=' + flt,
     dataType: 'json',
     success: parseStockJSON,
     timeout: 30000, // 30s
@@ -69,6 +65,7 @@ function onDocumentReady() {
   const queryString = window.location.search;
   const urlParams = new URLSearchParams(queryString);
   const sort = urlParams.get('s');
+  flt = urlParams.get('f');
 
   if (sort) {
     const selectElement = document.getElementById('sort');

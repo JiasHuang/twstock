@@ -106,19 +106,20 @@ def plot(df, title, output=None):
     hi = point()
     lo = point()
     points = []
-    days = 90
+    days = 40
+
+    hi_idx = np.argmax(y)
+    hi.set(x[hi_idx], y[hi_idx])
+    lo_idx = np.argmin(y)
+    lo.set(x[lo_idx], y[lo_idx])
 
     for i in range(len(x)):
-        if not hi.y or y[i] >= hi.y:
-            hi.set(x[i], y[i])
-        if not lo.y or y[i] <= lo.y:
-            lo.set(x[i], y[i])
-        if i > days:
-            j = i - int(days / 2)
-            if y[j] == min(y[i-days:i]):
-                points.append(point(x[j], y[j]))
-            if y[j] == max(y[i-days:i]):
-                points.append(point(x[j], y[j]))
+        if i == hi_idx or i == lo_idx:
+            continue
+        a = max(0, i - days)
+        b = min(len(x), i + days)
+        if (i - a) == np.argmax(y[a:b]) or (i - a) == np.argmin(y[a:b]):
+            points.append(point(x[i], y[i]))
 
     for pct in [0, -23.6, -38.2, -61.8, -100]:
         v = hi.y + (hi.y - lo.y) * pct / 100

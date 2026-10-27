@@ -247,13 +247,13 @@ def load_csv(args):
     name = twse.get_name(code)
     return '{{"code":"{}","name":"{}","data":{}}}'.format(code, name, df.to_json(orient='records', indent=4))
 
-def load_sheet(args):
-    q = args.get('q')
-    df = gfin.load_df(q)
-    return df.to_json(orient='records', indent=4)
-
 def load_etf(args):
-    objs = twse.load_etf()
+    f = args.get('f')
+    flt = []
+    if f == '1':
+        objs = load_json('stocks.json')
+        flt = [s['code'] for s in objs]
+    objs = twse.load_etf(flt)
     return json.dumps(objs, indent=4)
 
 def load_report(args):

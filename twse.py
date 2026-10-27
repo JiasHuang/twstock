@@ -192,7 +192,7 @@ def update_etf_nav(infos):
                     info.pz = msg['e']
     return True
 
-def load_etf():
+def load_etf(flt=[]):
     url = 'https://mis.twse.com.tw/stock/data/all_etf.txt'
     now_time = datetime.datetime.now().time()
     cache = now_time < datetime.time(8, 0) or now_time > datetime.time(17, 0)
@@ -202,6 +202,8 @@ def load_etf():
     for a1 in data.get('a1', []):
         for msg in a1.get('msgArray', []):
             code = msg['a']
+            if flt and code not in flt:
+                continue
             name = get_name(code)
             units = parse_float(msg['c'])
             pz = msg['e']

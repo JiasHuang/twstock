@@ -80,7 +80,7 @@ function getStockTableText(s) {
   }
 
   if (s.ma60) {
-    let ma60_pct_cls = (s.ma60_pct <= -10) ? 'bg_hl' : '';
+    let ma60_pct_cls = (s.ma60_pct <= -10) ? 'hl' : '';
     let ma60_str = `<span class="MA">均線 ${pct_fmt(s.ma60, s.ma60_pct, ma60_pct_cls)}</span>`;
     let h_str = `<span class="r_pct">R(${s.r_pct})</span>`;
     notes.push(`${ma60_str} ${h_str}`);

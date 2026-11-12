@@ -29,6 +29,10 @@
   color: grey;
 }
 
+.hl {
+  color: red;
+}
+
 .bg_inc {
   background-color: lightgreen;
 }

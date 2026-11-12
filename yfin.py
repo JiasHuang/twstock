@@ -4,6 +4,7 @@
 import argparse
 import datetime
 import calendar
+import urllib.parse
 
 import xurl
 
@@ -21,7 +22,9 @@ def get_epoch(date):
 
 def load(code, start, end, cacheOnly=False):
     data = []
-    url = 'https://query1.finance.yahoo.com/v8/finance/chart/{}.TW?period1={}&period2={}&interval=1d&events=history'.format(code, get_epoch(start), get_epoch(end))
+    sym = code if code.startswith('^') or code.isalpha() else '{}.TW'.format(code)
+    sym = urllib.parse.quote(sym)
+    url = 'https://query1.finance.yahoo.com/v8/finance/chart/{}?period1={}&period2={}&interval=1d&events=history'.format(sym, get_epoch(start), get_epoch(end))
     obj = xurl.load_json(url, cacheOnly=cacheOnly)
 
     if not obj:
@@ -93,14 +96,6 @@ def get_data(code, start, end, cacheOnly=False):
     s = datetime.datetime(end.year, end.month, 1, 0, 0)
     e = datetime.datetime(end.year, end.month, end.day, 23, 0)
     data = data + load(code, s, e, False)
-
-    # today
-    if end.day != 1:
-        s = datetime.datetime(end.year, end.month, end.day, 0, 0)
-        e = datetime.datetime(end.year, end.month, end.day, 23, 0)
-        ret = load(code, s, e, False)
-        if len(ret) and ret[0]['date'] != data[-1]['date']:
-            data = data + ret
 
     filtered = []
     for d in data:

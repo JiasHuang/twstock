@@ -14,7 +14,7 @@ def webp_to_jpg(src):
 def encode_to_utf8(src):
     dst = os.path.basename(src)
     with open(src, 'rb') as f:
-        encoding = chardet.detect(f.read()[:100])['encoding'].upper()
+        encoding = chardet.detect(f.read()[:1000])['encoding'].upper()
         if encoding in ['GB2312', 'GBK']:
             encoding = 'GB18030'
         print('{} ({}) -> {}'.format(src, encoding, dst))

@@ -4,20 +4,16 @@
 	{"code":"2454","tags":["tech"],"flts":[]},
 	{"code":"2330","tags":["tech"],"flts":[]},
 	{"code":"2308","tags":["tech"],"flts":[]},
-	{"code":"2317","tags":["tech"],"flts":[]},
-	{"code":"2382","tags":["tech"],"flts":[]},
-	{"code":"00662","tags":["etf"],"flts":["z<=103"]},
+	{"code":"00662","tags":["etf"],"flts":["z<=22"]},
 	{"code":"00725B","tags":["bond"],"flts":["z<=32.5"]},
 	{"code":"00646","tags":["etf"],"flts":["z<=66"]},
 	{"code":"009816","tags":["etf"],"flts":["z<=14"]},
 	{"code":"009814","tags":["etf"],"flts":["z<=11"]},
-	{"code":"2408","tags":["tech"],"flts":[]},
 	{"code":"3711","tags":["tech"],"flts":[]},
 	{"code":"00631L","tags":["etf"],"flts":["z<=30"]},
 	{"code":"0052","tags":["etf"],"flts":["z<=55"]},
-	{"code":"00887","tags":["etf"],"flts":["z<=15"]},
-	{"code":"00752","tags":["etf"],"flts":[]},
 	{"code":"00685L","tags":["etf"],"flts":["z<=10"]},
 	{"code":"00830","tags":["etf"],"flts":["z<=77"]},
-	{"code":"00708L","tags":["etf"],"flts":["z<=63"]}
+	{"code":"00708L","tags":["etf"],"flts":["z<=63"]},
+	{"code":"00878","tags":["etf"],"flts":["z<=20"]}
 ]

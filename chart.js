@@ -1,5 +1,4 @@
 
-const mv_days = 30;
 const ma_days = 60;
 
 function pct_fmt(z, y) {
@@ -20,103 +19,73 @@ function calculate_sma(data, idx, days, attr='close') {
   return sum / days;
 }
 
-function mark_price(data) {
-  var hi = null;
-  var lo = null;
-
-  for (let d of data) {
-    if (hi == null || d.y > hi.y)
-      hi = d;
-    if (lo == null || d.y < lo.y)
-      lo = d;
-  }
-
-  for (let d of [hi, lo]) {
-    d.indexLabel = `${d.y}`;
-    d.indexLabelFontColor = "white";
-    d.indexLabelBackgroundColor = "black";
-    d.indexLabelFontSize = 12;
-  }
-
+function parse_data(data) {
+  const high = data.map(x => x.high);
+  const low = data.map(x => x.low);
+  const hi = Math.max(...high);
+  const lo = Math.min(...low);
+  return [hi, lo];
 }
 
-function mark_label(data) {
-  var hi = null;
-  var lo = null;
+function updateData(obj, kd_days=9, rsi_days=5) {
 
-  for (let d of data) {
-    if (d.y == null)
-      continue;
-    if (hi == null || d.y > hi.y)
-      hi = d;
-    if (lo == null || d.y < lo.y)
-      lo = d;
+  for (var i=0; i<obj.data.length; i++) {
+    var prev = i > 0 ? obj.data[i - 1] : null;
+    var d = obj.data[i];
+
+    // sma
+    d.ma20 = calculate_sma(obj.data, i, 20);
+    d.ma60 = calculate_sma(obj.data, i, 60);
+
+    // KD
+    if (i >= kd_days) {
+      let flt = obj.data.slice(i - kd_days + 1, i + 1);
+      let hi = Math.max(...flt.map(x => x.high));
+      let lo = Math.min(...flt.map(x => x.low));
+      let rsv = (d.close - lo) / (hi - lo) * 100
+      d.k = prev.k * 2 / 3 + rsv / 3;
+      d.d = prev.d * 2 / 3 + d.k / 3;
+    } else {
+      d.k = 50;
+      d.d = 50;
+    }
+
+    // chg
+    d.chg = prev ? d.close - prev.close : 0;
+
+    // RSI
+    if (i >= rsi_days) {
+      d.avg_gain = prev.avg_gain * (rsi_days - 1) / rsi_days + (d.chg > 0 ? d.chg / rsi_days : 0);
+      d.avg_loss = prev.avg_loss * (rsi_days - 1) / rsi_days + (d.chg < 0 ? -d.chg / rsi_days : 0);
+      d.rsi = d.avg_gain / (d.avg_gain + d.avg_loss) * 100;
+    } else {
+      d.avg_gain = 0;
+      d.avg_loss = 0;
+      d.rsi = 50
+    }
+
   }
 
-  for (let d of [hi, lo]) {
-    d.indexLabel = `${d.y.toLocaleString('en-US', {maximumFractionDigits:2})}`;
-    d.indexLabelFontColor = "white";
-    d.indexLabelBackgroundColor = "black";
-  }
-
-}
-
-function add_strip_line(data) {
-  const vals = data.map(x => x.close);
-  const pz = vals[vals.length - 1];
-  const hi = Math.max(...vals);
-  const lo = Math.min(...vals);
-  const pz_pct = (pz - hi) / (hi - lo) * 100;
-  const pcts = [-23.6, -38.2, -61.8];
-  var lines = [];
-
-  for (const pct of pcts) {
-    const v = hi + (hi - lo) * pct / 100;
-    lines.push({
-      value:v,
-      color:"grey",
-      label:`${v.toFixed(1)} (${pct.toFixed(0)}%)`,
-      labelPlacement:"inside",
-      labelAlign:"far",
-      labelFontColor:"grey",
-      labelFontSize:14,
-      lineDashType: "dash",
-      thickness: 1.5,
-    });
-  }
-
-  lines.push({
-    value:pz,
-    color:"red",
-    label:`${pz} (${pz_pct.toFixed(0)}%)`,
-    labelPlacement:"inside",
-    labelAlign:"far",
-    labelFontColor:"red",
-    labelBackgroundColor:"white",
-    labelFontSize:14,
-    lineDashType: "dash",
-    thickness: 1.5,
-  });
-
-  return [hi, lo, lines];
 }
 
 function updateChart(obj) {
   const data = obj.data;
-  const pz = data[data.length - 1].close;
-  const [hi, lo, strip_line] = add_strip_line(data);
-  var dp_pz = [], dp_vol = [], dp_ma = [];
-  var stockChart = new CanvasJS.StockChart("chart",{
+  const last = data[data.length - 1];
+  const [hi, lo] = parse_data(data);
+  var dp_pz = [];
+  var dp_k = [];
+  var dp_d = [];
+  var stockChart = new CanvasJS.StockChart("chart", {
     theme: "light2",
     title: {
-      text: `${obj.code} ${obj.name}`,
-      fontSize: 20
+      text: `${obj.code} ${obj.name} $${last.close}`,
+      fontSize: 30,
     },
     charts: [{
       toolTip: {
         shared: true,
         contentFormatter: function (e) {
-          return `pz ${e.entries[0].dataPoint.y}`;
+          return `${e.entries[0].dataPoint.y}`;
         }
       },
       axisX: {
@@ -133,13 +102,13 @@ function updateChart(obj) {
           enabled: true,
           snapToDataPoint: true
         },
-        stripLines:strip_line,
         minimum: lo,
         maximum: hi,
       },
       legend: {
         verticalAlign: "top",
-        horizontalAlign: "left"
+        horizontalAlign: "left",
+        fontSize: 20,
       },
       data: [{
         name: "Price",
@@ -150,13 +119,13 @@ function updateChart(obj) {
       }]
     },
     {
-      height: 100,
+      height: 200,
       title: {
-        text: "Vol"
+        text: `K ${last.k.toFixed(2)}, D ${last.d.toFixed(2)}, RSI ${last.rsi.toFixed(2)}`,
       },
       toolTip: {
         shared: true,
-        content: "vol {y}"
+        content: "{y}"
       },
       axisX: {
         crosshair: {
@@ -173,36 +142,16 @@ function updateChart(obj) {
       },
       data: [{
         yValueFormatString: "#,###.##",
-        name: "Vol",
-        dataPoints : dp_vol
-      }]
-    },
-    {
-      height: 100,
-      title: {
-        text: "MA%"
-      },
-      toolTip: {
-        shared: true,
-        content: "MA% {y}"
-      },
-      axisX: {
-        crosshair: {
-          enabled: true,
-          snapToDataPoint: true,
-          valueFormatString: "YY/MM/DD"
-        }
-      },
-      axisY: {
-        crosshair: {
-          enabled: true,
-          snapToDataPoint: true
-        }
-      },
-      data: [{
+        name: "K",
+        type: "line",
+        dataPoints : dp_k,
+        color: "DodgerBlue"
+      },{
         yValueFormatString: "#,###.##",
-        name: "MA%",
-        dataPoints : dp_ma
+        name: "D",
+        type: "line",
+        dataPoints : dp_d,
+        color: "#E45EF3"
       }]
     }],
     navigator: {
@@ -213,56 +162,44 @@ function updateChart(obj) {
   // dp_price
   for (let d of data)
     dp_pz.push({x: new Date(d.date), y: Number(d.close)});
-  mark_price(dp_pz);
 
-  // dp_vol
-  for (let d of data)
-    dp_vol.push({x: new Date(d.date), y: Number(d.volume)});
-
-  // dp_ma
-  if (data.length > ma_days) {
-    for (var i = 0; i < data.length; i++) {
-      var pct = null;
-      var sma = calculate_sma(data, i, ma_days);
-      if (sma != null)
-        pct = data[i].close / sma * 100 - 100;
-      dp_ma.push({x: new Date(data[i].date), y: pct});
-    }
-    mark_label(dp_ma);
+  // dp_k
+  for (let d of data) {
+    if (d.k > 80)
+      dp_k.push({x: new Date(d.date), y: Number(d.k), markerColor: "green", markerSize: 5});
+    else if (d.k < 20)
+      dp_k.push({x: new Date(d.date), y: Number(d.k), markerColor: "red", markerSize: 5});
+    else
+      dp_k.push({x: new Date(d.date), y: Number(d.k)});
+    dp_d.push({x: new Date(d.date), y: Number(d.d)});
   }
 
   stockChart.render();
 
-  const ma_list = [[20, '#E45EF3'], [60, '#369B45']];
   const ma_opts = {
     type: "line",
     showInLegend: true,
     yValueFormatString: "#,###.00",
+    lineThickness: 2,
+    lineDashType: "dash",
   };
 
-  for (const [ma, clr] of ma_list) {
-    var vals = [];
-    for (var i=0; i<data.length; i++)
-      vals.push({x: new Date(data[i].date), y: calculate_sma(data, i, ma)});
-    stockChart.charts[0].addTo("data", Object.assign({dataPoints: vals, name: "MA"+ma, color:clr}, ma_opts))
-  }
-
+  var dp_ma20 = data.map(x => ({x: new Date(x.date), y: x.ma20}));
+  var dp_ma60 = data.map(x => ({x: new Date(x.date), y: x.ma60}));
+  stockChart.charts[0].addTo("data", Object.assign({dataPoints: dp_ma20, name: "MA20", color:"#E45EF3"}, ma_opts))
+  stockChart.charts[0].addTo("data", Object.assign({dataPoints: dp_ma60, name: "MA60", color:"#369B45"}, ma_opts))
 
   const pct_list = [30, 20, 10, -10, -20, -30];
   const pct_opts = {
     type: "line",
     showInLegend: true,
     yValueFormatString: "#,###.00",
-    lineThickness:1,
+    lineThickness: 1,
     lineDashType: "dash"
   };
 
   for (const pct of pct_list) {
-    var vals = [];
-    for (var i=0; i<data.length; i++) {
-      const v = calculate_sma(data, i, ma_days);
-      vals.push({x: new Date(data[i].date), y: (v ? v * (100 + pct) / 100 : null)});
-    }
+    var vals = data.map(x => ({x: new Date(x.date), y: x.ma60 ? x.ma60 * (100 + pct) / 100 : null}));
     stockChart.charts[0].addTo("data", Object.assign({dataPoints: vals, name: `${pct}%`}, pct_opts))
   }
 
@@ -270,23 +207,18 @@ function updateChart(obj) {
 
 function updateResult(obj) {
   const data = obj.data;
-  const cols = ['date', 'close', 'chg%', 'MA20', 'MA20%', 'MA60', 'MA60%', 'vol', 'MV%'];
-  const tail = Math.min(data.length, 10);
+  const cols = ['date', 'open', 'high', 'low', 'close', 'chg%', 'MA20', 'MA20%', 'MA60', 'MA60%', 'K', 'D', 'RSI'];
+  const tail = 60;
+  const start = Math.max(data.length - tail, 0);
   var text = '';
 
   text += '<table><tr><th>' + cols.join('</th><th>'); + '</tr>';
 
-  for (var i=0; i<tail; i++) {
-    let idx = data.length - tail + i;
-    let d = data[idx];
+  for (var i=start; i<data.length; i++) {
+    let d = data[i];
     let c = d.close;
-    let v = d.volume;
-    let y = idx > 0 ? data[idx-1].close : null;
-    let ma20 = calculate_sma(data, idx, 20);
-    let ma60 = calculate_sma(data, idx, 60);
-    let mv = calculate_sma(data, idx, mv_days, 'volume');
-    let mv_pct = mv ? Math.round(v / mv * 100) : '-';
-    let vals = [d.date, c, pct_fmt(c, y),  ma20 ? ma20.toFixed(2):'-', pct_fmt(c, ma20), ma60 ? ma60.toFixed(2):'-', pct_fmt(c, ma60), v.toLocaleString(), mv_pct];
+    let y = i > 0 ? data[i-1].close : null;
+    let vals = [d.date, d.open, d.high, d.low, c, pct_fmt(c, y),  d.ma20 ? d.ma20.toFixed(2):'-', pct_fmt(c, d.ma20), d.ma60 ? d.ma60.toFixed(2):'-', pct_fmt(c, d.ma60), d.k.toFixed(2), d.d.toFixed(2), d.rsi.toFixed(2)];
     text += '<tr><td>' + vals.join('</td><td>') + '</tr>';
   }
 
@@ -295,6 +227,7 @@ function updateResult(obj) {
 }
 
 function parseJson(obj) {
+  updateData(obj);
   updateChart(obj);
   updateResult(obj);
 }

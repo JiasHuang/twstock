@@ -16,19 +16,18 @@ import gfin
 import xurl
 
 class point:
-    def __init__(self, x=None, y=None):
+    def __init__(self, x=None, y=None, idx=None):
         self.x = x
         self.y = y
-    def set(self, x, y):
-        self.x = x
-        self.y = y
+        self.idx = idx
 
 def load_csv(code, start, end):
     path = '/tmp/{}.csv'.format(code)
-    ex, name = twse.get_ex_name(code)
-    if not ex:
-        return gfin.load_sheet(code)
-    data = yfin.get_data(code, start, end) if ex == 'TSE' else twse.get_data(code, start, end)
+    if code.startswith('^') or code.isalpha():
+        data = yfin.get_data(code, start, end)
+    else:
+        ex, name = twse.get_ex_name(code)
+        data = yfin.get_data(code, start, end) if ex == 'TSE' else twse.get_data(code, start, end)
     df = pd.DataFrame(data)
     df.to_csv(path, index=False, quotechar='"', quoting=csv.QUOTE_ALL)
     return path
@@ -44,7 +43,7 @@ def get_data(code, start, end):
 
     return df[(df['date'] >= start_64) & (df['date'] <= end_64)].copy()
 
-def get_stat(code, days=540):
+def get_stat(code, days=365):
     d = gfin.query(code)
     if d:
         return {'ma20':d['ma20'], 'ma60':d['ma60'], 'mv':d['mv'], 'days_hi':d['days_hi'], 'days_lo':d['days_lo']}
@@ -67,11 +66,21 @@ def add_sma(df, days, col='close'):
     sma_vals = [vals[idx-days:idx].mean() if idx >= days else None for idx in range(len(vals))]
     return sma_vals
 
+def add_annual_return(df):
+    dates = df['date'].to_numpy()
+    closes = df['close'].to_numpy()
+    ar = []
+    for idx in range(len(closes)):
+        years =  (dates[idx] - dates[0]).astype('timedelta64[D]') / np.timedelta64(1, 'D') / 365
+        annual_return = ((closes[idx] / closes[0]) ** (1 / years) - 1) * 100 if years else 0
+        ar.append(annual_return)
+    return ar
+
 def add_pct(df, col_a, col_b):
     vals = [(a / b * 100 - 100) if b else 0 for a, b in zip(df[col_a], df[col_b])]
     return vals
 
-def plot(df, title, output=None):
+def plot(df, title, output=None, days=20):
 
     plt.rcParams['font.sans-serif'] = 'SimHei'
     plt.rcParams['axes.unicode_minus'] = False
@@ -98,47 +107,31 @@ def plot(df, title, output=None):
     ma60 = df['ma60'].to_numpy()
     ax.plot(x, ma60, color='green', linestyle='dashed', linewidth=1, zorder=0, label='ma60')
 
-    for pct in [-20, -15, -10, -5, 5, 10, 15, 20]:
+    for pct in [-20, -10, 10, 20]:
         new_vals = [v * (100 + pct) / 100 if v else None for v in ma60]
-        clr = 'brown' if pct % 10 == 0 else 'grey'
-        ax.plot(x, new_vals, color=clr, linestyle='dashed', linewidth=0.5, zorder=0)
+        ax.plot(x, new_vals, color='brown', linestyle='dashed', linewidth=0.5, zorder=0)
 
-    hi = point()
-    lo = point()
     points = []
-    days = 40
-
-    hi_idx = np.argmax(y)
-    hi.set(x[hi_idx], y[hi_idx])
-    lo_idx = np.argmin(y)
-    lo.set(x[lo_idx], y[lo_idx])
 
     for i in range(len(x)):
-        if i == hi_idx or i == lo_idx:
-            continue
         a = max(0, i - days)
         b = min(len(x), i + days)
         if (i - a) == np.argmax(y[a:b]) or (i - a) == np.argmin(y[a:b]):
-            points.append(point(x[i], y[i]))
+            points.append(point(x[i], y[i], i))
+
+    hi = max(p.y for p in points)
+    lo = min(p.y for p in points)
 
     for pct in [0, -23.6, -38.2, -61.8, -100]:
-        v = hi.y + (hi.y - lo.y) * pct / 100
+        v = hi + (hi - lo) * pct / 100
         plt.axhline(y=v, color='grey', linestyle='--', linewidth=1)
         ax.text(ax.get_xlim()[1], v, ' {:.2f} ({}%)'.format(v, pct), color='grey')
 
-    r_pct = (pz - hi.y) / (hi.y - lo.y) * 100
-    plt.axhline(y=pz, linestyle='--', linewidth=1)
-    ax.text(ax.get_xlim()[1], pz, ' {:.2f} ({:.2f}%)'.format(pz, r_pct))
-
-    if hi not in points:
-        points.append(hi)
-    if lo not in points:
-        points.append(lo)
-
     for p in points:
-        ax.text(p.x, p.y, '{} ${}'.format(str(p.x)[5:10], p.y))
+        annual_return = df['ar'].iloc[p.idx]
+        ax.text(p.x, p.y, '{} ${} AR {:.0f}'.format(str(p.x)[5:10], p.y, annual_return))
 
-    plt.ylim(lo.y * 0.95, hi.y * 1.05)
+    plt.ylim(lo * 0.95, hi * 1.05)
     plt.title(title, pad=20)
     plt.legend()
 
@@ -149,13 +142,14 @@ def plot(df, title, output=None):
 
     return
 
-def chart(code, output, days=540):
+def chart(code, output, days=365):
     end = datetime.datetime.now()
     start = end - datetime.timedelta(days=days)
 
     df = get_data(code, start, end)
     df['ma20'] = add_sma(df, 20)
     df['ma60'] = add_sma(df, 60)
+    df['ar'] = add_annual_return(df)
 
     name = twse.get_name(code)
     date = df['date'].iloc[-1].strftime('%Y-%m-%d')
@@ -168,14 +162,15 @@ def chart(code, output, days=540):
     ma60_pct = (pz / ma60 - 1) * 100 if ma60 else 0
     hi = max(df['close'].to_numpy())
     lo = min(df['close'].to_numpy())
-    mv = round(df['volume'].tail(30).mean())
+    r = (pz - hi) / (hi - lo) * 100
+    ar = df['ar'].iloc[-1]
 
     title = '[{}] [{}] {} ${} ({:+.2f}%)'.format(date, code, name, pz, chg_pct)
-    title += '\nMA20 {:.2f} ({:+.2f}%) MA60 {:.2f} ({:+.2f}%) 均量 {:,}'.format(ma20, ma20_pct, ma60, ma60_pct, mv)
+    title += '\nMA20 {:.2f} ({:+.2f}%) MA60 {:.2f} ({:+.2f}%) 高低比 {:.2f} 年化率 {:.2f}'.format(ma20, ma20_pct, ma60, ma60_pct, r, ar)
 
     if not output:
-        print(df.head(10).round(2))
-        print(df.tail(10).round(2))
+        pd.set_option('display.max_rows', None)
+        print(df.tail(60).round(2))
 
     plot(df, title, output)
     return
